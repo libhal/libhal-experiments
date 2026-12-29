@@ -1,0 +1,10 @@
+build/
+__pycache__/
+.DS_Store
+.cache/
+compile_commands.json
+CMakeUserPresets.json
+*.o
+*.elf
+*.bin
+*.log

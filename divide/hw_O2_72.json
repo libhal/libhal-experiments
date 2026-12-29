@@ -1,0 +1,68 @@
+[---|---|---|---|---|---|---|---|---|----]
+[========================================]
+{
+ "small/operator": {
+  "min": 9282,
+  "max": 9287
+ },
+ "small/runtime_round": {
+  "min": 5505,
+  "max": 5510
+ },
+ "small/runtime_round_opaque": {
+  "min": 8882,
+  "max": 8887
+ },
+ "small/constant_round": {
+  "min": 6612,
+  "max": 6617
+ },
+ "small/runtime_floor": {
+  "min": 4366,
+  "max": 4371
+ },
+ "small/constant_floor": {
+  "min": 5686,
+  "max": 5691
+ },
+ "small/fast_round": {
+  "min": 3332,
+  "max": 3337
+ },
+ "small/fast_floor": {
+  "min": 2759,
+  "max": 2764
+ },
+ "large/operator": {
+  "min": 71214,
+  "max": 71219
+ },
+ "large/runtime_round": {
+  "min": 6033,
+  "max": 6038
+ },
+ "large/constant_round": {
+  "min": 6981,
+  "max": 6986
+ },
+ "large/fast_round": {
+  "min": 6643,
+  "max": 6648
+ },
+ "million/runtime_round": {
+  "min": 5825,
+  "max": 5830
+ },
+ "million/constant_round": {
+  "min": 6679,
+  "max": 6684
+ },
+ "million/fast_round": {
+  "min": 3652,
+  "max": 3657
+ },
+ "i32/runtime_round": {
+  "min": 2064,
+  "max": 2069
+ }
+}

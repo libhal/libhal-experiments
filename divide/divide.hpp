@@ -1,0 +1,338 @@
+// Copied from libhal-util v6/modules/math.cppm on branch v6-divide-by-constant
+// (libhal/libhal-util#147). Module exports removed; otherwise unchanged.
+#pragma once
+#include <bit>
+#include <concepts>
+#include <cstdint>
+#include <type_traits>
+#include <utility>
+
+namespace hal {
+using u8 = std::uint8_t;
+using u32 = std::uint32_t;
+using u64 = std::uint64_t;
+enum class rounding : u8
+{
+  /// Toward negative infinity: 7 / 2 is 3, and -7 / 2 is -4
+  floor,
+  /// Toward positive infinity: 7 / 2 is 4, and -7 / 2 is -3
+  ceil,
+  /// To the nearest integer, a half to the even neighbor: 7 / 3 is 2, 5 / 2
+  /// is 2, 7 / 2 is 4, and -5 / 2 is -2
+  round,
+};
+
+/**
+ * @ingroup Math
+ * @brief The two operands of a division, named so a call site can't swap them.
+ *
+ * @tparam T - integral type of the operands
+ */
+template<std::integral T>
+struct division
+{
+  /// The value to divide (the numerator)
+  T num;
+  /// The value to divide by (the denominator)
+  T den;
+};
+
+/**
+ * @ingroup Math
+ * @brief Integer division that rounds the quotient as `Mode` says.
+ *
+ * Use `rounding::ceil` where a result must never fall short: a clock divider
+ * that keeps a bus from running faster than asked, or a tick count for a wait
+ * that must not end early. Unlike `(num + den - 1) / den`, it can't overflow.
+ *
+ * Give the result type and name the operands:
+ *
+ *     auto const counts = hal::divide<hal::rounding::ceil, hal::u64>(
+ *       { .num = cycles, .den = max_count });
+ *
+ * Inside the braces, an operand that would narrow into `T` is a compile error.
+ *
+ * A denominator of 0 divides by 1 instead, so the result is the numerator. In a
+ * constant expression, a denominator of 0 is a compile error.
+ *
+ * For a signed `T`, the smallest value divided by -1 doesn't fit in `T`, the
+ * same as for `/`.
+ *
+ * @tparam Mode - how to round a quotient that isn't a whole number
+ * @tparam T - integral type of the operands and the result
+ * @param p_terms - the numerator and denominator
+ * @return T - the rounded quotient
+ */
+template<rounding Mode, std::integral T>
+[[nodiscard]] constexpr T divide(division<T> p_terms)
+{
+  using unsigned_t = std::make_unsigned_t<T>;
+
+  if (p_terms.den == 0) {
+    if consteval {
+      // Divides by zero, so the compiler reports a division by zero.
+      [[maybe_unused]] auto const zero_denominator = p_terms.num / p_terms.den;
+    }
+    p_terms.den = 1;
+  }
+
+  // For an unsigned type, floor and ceil need only the quotient. Finding the
+  // remainder too would cost extra multiplies where the division is a library
+  // call, such as 64-bit division on a 32-bit core.
+  if constexpr (std::is_unsigned_v<T> and (Mode != rounding::round)) {
+    if constexpr (Mode == rounding::floor) {
+      return static_cast<T>(p_terms.num / p_terms.den);
+    } else {
+      // ceil(n / d) is ((n - 1) / d) + 1 for n > 0, and can't overflow.
+      if (p_terms.num == 0) {
+        return 0;
+      }
+      return static_cast<T>(((p_terms.num - 1U) / p_terms.den) + 1U);
+    }
+  }
+
+  // Work with the magnitudes in the unsigned type, which holds the magnitude
+  // of the smallest signed value, and apply the sign at the end.
+  auto const magnitude = [](T p_value) -> unsigned_t {
+    auto const raw = static_cast<unsigned_t>(p_value);
+    if constexpr (std::is_signed_v<T>) {
+      if (p_value < 0) {
+        return static_cast<unsigned_t>(unsigned_t{ 0 } - raw);
+      }
+    }
+    return raw;
+  };
+
+  bool negative = false;
+  if constexpr (std::is_signed_v<T>) {
+    negative = (p_terms.num < 0) != (p_terms.den < 0);
+  }
+
+  auto const numerator = magnitude(p_terms.num);
+  auto const denominator = magnitude(p_terms.den);
+  unsigned_t quotient = numerator / denominator;
+  unsigned_t const remainder = numerator % denominator;
+
+  // The magnitude is truncated, so each mode decides whether to step it away
+  // from zero.
+  bool step = false;
+  if constexpr (Mode == rounding::floor) {
+    step = negative and (remainder != 0);
+  } else if constexpr (Mode == rounding::ceil) {
+    step = (not negative) and (remainder != 0);
+  } else {
+    // Compares the remainder with `denominator - remainder`, which can't
+    // overflow like `remainder * 2`. More than a half steps; exactly a half
+    // steps only to make the quotient even.
+    auto const rest = denominator - remainder;
+    bool const odd = (quotient & 1U) != 0;
+    step = (remainder > rest) or ((remainder == rest) and odd);
+  }
+  if (step) {
+    quotient++;
+  }
+
+  return negative ? static_cast<T>(unsigned_t{ 0 } - quotient)
+                  : static_cast<T>(quotient);
+}
+
+namespace detail {
+/// The high 64 bits of the 128-bit product of two 64-bit values, from four
+/// 32-bit multiplies, which a 32-bit core does in one instruction each
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): order doesn't matter
+[[nodiscard]] constexpr u64 multiply_high(u64 p_left, u64 p_right)
+{
+  constexpr u64 low_mask = 0xFFFF'FFFF;
+  u64 const left_low = p_left & low_mask;
+  u64 const left_high = p_left >> 32U;
+  u64 const right_low = p_right & low_mask;
+  u64 const right_high = p_right >> 32U;
+
+  u64 const low_low = left_low * right_low;
+  u64 const high_low = left_high * right_low;
+  u64 const low_high = left_low * right_high;
+  u64 const high_high = left_high * right_high;
+
+  // The middle column, with the carry out of the low column
+  u64 const middle = (low_low >> 32U) + (high_low & low_mask) + low_high;
+  return high_high + (high_low >> 32U) + (middle >> 32U);
+}
+
+/**
+ * Floor division of any 64-bit value by a constant, without a divide
+ *
+ * Granlund and Montgomery, "Division by Invariant Integers using
+ * Multiplication" (1994), figure 4.1: with l = ceil(log2(d)) and
+ * m = floor(2^64 * (2^l - d) / d) + 1, the quotient is
+ * (t + ((n - t) >> 1)) >> (l - 1), where t is the high half of m * n. It is
+ * exact for every n.
+ */
+template<u64 Divisor>
+[[nodiscard]] constexpr u64 divide_by_constant(u64 p_numerator)
+{
+  // The multiplier below doubles a remainder smaller than the divisor.
+  static_assert((Divisor != 0) and (Divisor < (u64{ 1 } << 63U)));
+  if constexpr (std::has_single_bit(Divisor)) {
+    return p_numerator >> static_cast<u32>(std::countr_zero(Divisor));
+  } else {
+    constexpr auto bits = static_cast<u32>(std::bit_width(Divisor - 1U));
+    // floor(2^64 * (2^l - d) / d), one bit at a time. 2^l - d < d, so the
+    // quotient fits in 64 bits.
+    constexpr u64 multiplier = []() {
+      u64 remainder = (u64{ 1 } << bits) - Divisor;
+      u64 quotient = 0;
+      for (u32 i = 0; i < 64; i++) {
+        // remainder < d < 2^63, so doubling it can't overflow
+        remainder <<= 1U;
+        quotient <<= 1U;
+        if (remainder >= Divisor) {
+          remainder -= Divisor;
+          quotient |= 1U;
+        }
+      }
+      return quotient + 1U;
+    }();
+    u64 const high = multiply_high(p_numerator, multiplier);
+    return (high + ((p_numerator - high) >> 1U)) >> (bits - 1U);
+  }
+}
+}  // namespace detail
+
+/**
+ * @ingroup Math
+ * @brief Integer division by a constant that rounds the quotient as `Mode`
+ * says.
+ *
+ * Gives the same result as `hal::divide<Mode, T>({ .num = p_numerator, .den =
+ * Denominator })`. The difference is speed for 64-bit types on 32-bit cores:
+ * compilers turn a division by a constant into a multiply for 32-bit types,
+ * but call a library routine for 64-bit ones, which costs 150 to over 1,000
+ * cycles on a Cortex-M3. This divides 64-bit values with a few 32-bit
+ * multiplies instead.
+ *
+ *     // A command in microdegrees to a motor's 0.01 degree steps
+ *     auto const steps =
+ *       hal::divide<hal::rounding::round, 10'000>(microdegrees);
+ *
+ * @tparam Mode - how to round a quotient that isn't a whole number
+ * @tparam Denominator - the value to divide by. It must be positive, fit in
+ * `T`, and be less than 2^63.
+ * @tparam T - integral type of the numerator and the result
+ * @param p_numerator - the value to divide
+ * @return T - the rounded quotient
+ */
+template<rounding Mode, auto Denominator, std::integral T>
+  requires(std::integral<decltype(Denominator)> and (Denominator > 0) and
+           std::in_range<T>(Denominator))
+[[nodiscard]] constexpr T divide(T p_numerator)
+{
+  if constexpr (sizeof(T) < sizeof(u64)) {
+    // The compiler already divides these by a constant with a multiply.
+    return divide<Mode, T>(
+      { .num = p_numerator, .den = static_cast<T>(Denominator) });
+  } else {
+    using unsigned_t = std::make_unsigned_t<T>;
+    constexpr auto denominator = static_cast<unsigned_t>(Denominator);
+
+    bool negative = false;
+    auto magnitude = static_cast<unsigned_t>(p_numerator);
+    if constexpr (std::is_signed_v<T>) {
+      negative = p_numerator < 0;
+      if (negative) {
+        magnitude = unsigned_t{ 0 } - magnitude;
+      }
+    }
+
+    unsigned_t quotient = detail::divide_by_constant<denominator>(magnitude);
+    unsigned_t const remainder = magnitude - (quotient * denominator);
+
+    // The same steps as the run-time divide()
+    bool step = false;
+    if constexpr (Mode == rounding::floor) {
+      step = negative and (remainder != 0);
+    } else if constexpr (Mode == rounding::ceil) {
+      step = (not negative) and (remainder != 0);
+    } else {
+      auto const rest = denominator - remainder;
+      bool const odd = (quotient & 1U) != 0;
+      step = (remainder > rest) or ((remainder == rest) and odd);
+    }
+    if (step) {
+      quotient++;
+    }
+
+    return negative ? static_cast<T>(unsigned_t{ 0 } - quotient)
+                    : static_cast<T>(quotient);
+  }
+}
+}  // namespace hal
+
+// ---- Prototype: the #147 overload plus a 32-bit fast path ------------------
+namespace hal {
+template<rounding Mode, auto Denominator, std::integral T>
+  requires(std::integral<decltype(Denominator)> and (Denominator > 0) and
+           std::in_range<T>(Denominator))
+[[nodiscard]] constexpr T divide_fast(T p_numerator)
+{
+  if constexpr (sizeof(T) < sizeof(u64)) {
+    return divide<Mode, T>(
+      { .num = p_numerator, .den = static_cast<T>(Denominator) });
+  } else {
+    using unsigned_t = std::make_unsigned_t<T>;
+    constexpr auto denominator = static_cast<unsigned_t>(Denominator);
+
+    bool negative = false;
+    auto magnitude = static_cast<unsigned_t>(p_numerator);
+    if constexpr (std::is_signed_v<T>) {
+      negative = p_numerator < 0;
+      if (negative) {
+        magnitude = unsigned_t{ 0 } - magnitude;
+      }
+    }
+
+    // The remainder is smaller than the denominator, so when the denominator
+    // fits in 32 bits, so does the remainder, and rounding compares 32-bit
+    // values.
+    constexpr u64 u32_max = 0xFFFF'FFFF;
+    using remainder_t =
+      std::conditional_t<(denominator <= u32_max), u32, unsigned_t>;
+    constexpr auto narrow_denominator = static_cast<remainder_t>(denominator);
+
+    unsigned_t quotient = 0;
+    remainder_t remainder = 0;
+    if (magnitude <= u32_max) {
+      // Most readings fit in 32 bits, where a constant divide is one
+      // multiply on cores that have UMULL.
+      auto const small = static_cast<u32>(magnitude);
+      if constexpr (denominator <= u32_max) {
+        u32 const small_quotient = small / narrow_denominator;
+        quotient = small_quotient;
+        remainder = small - (small_quotient * narrow_denominator);
+      } else {
+        // A denominator past 32 bits is larger than the numerator.
+        remainder = small;
+      }
+    } else {
+      quotient = detail::divide_by_constant<denominator>(magnitude);
+      remainder = static_cast<remainder_t>(magnitude - (quotient * denominator));
+    }
+
+    bool step = false;
+    if constexpr (Mode == rounding::floor) {
+      step = negative and (remainder != 0);
+    } else if constexpr (Mode == rounding::ceil) {
+      step = (not negative) and (remainder != 0);
+    } else {
+      auto const rest = static_cast<remainder_t>(narrow_denominator - remainder);
+      bool const odd = (quotient & 1U) != 0;
+      step = (remainder > rest) or ((remainder == rest) and odd);
+    }
+    if (step) {
+      quotient++;
+    }
+
+    return negative ? static_cast<T>(unsigned_t{ 0 } - quotient)
+                    : static_cast<T>(quotient);
+  }
+}
+}  // namespace hal

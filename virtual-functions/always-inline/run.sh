@@ -1,0 +1,8 @@
+T=${LLVM_ROOT:?}; G="arm-none-eabi-g++ not found"; cd .
+B="-mcpu=cortex-m3 -mthumb -std=c++23 -fno-rtti -fno-exceptions -ffunction-sections -fno-threadsafe-statics -ffreestanding -nostdinc++ -flto"
+show(){ printf '%-34s' "$1"; for fn in interface concrete template local; do d=$($T/bin/llvm-objdump -d -C --no-show-raw-insn $1.elf | awk -v f="<probe_$fn(" 'index($0,f)&&/>:$/{p=1;next} /^$/{p=0} p'); if [ -z "$d" ]; then r=missing; elif echo "$d" | grep -qE '\b(blx|bx)[[:space:]]+r[0-9]+'; then r=VTABLE; elif echo "$d" | grep -qE '\bb(l|\.w)?[[:space:]].*driver_level'; then r=direct; else r=inlined; fi; printf ' %s=%-8s' $fn $r; done; echo; }
+c(){ n=$1; shift; for f in rt pinimpl pinmain; do $T/bin/clang++ --target=thumbv7m-none-eabi $B -Wno-everything "$@" -c $f.cpp -o $n.$f.o || { echo "$n does not compile"; return; }; done; $T/bin/clang++ --target=thumbv7m-none-eabi $B "$@" -fuse-ld=lld -nostdlib -Wl,--gc-sections -Wl,-Ttext=0x8000000 $n.*.o -o $n.elf && show $n; }
+g(){ [ -n "$G" ] || return; n=$1; shift; "$G" $B -w "$@" -nostdlib -Wl,--gc-sections -Wl,-Ttext=0x8000000 -Wl,-e,_start rt.cpp pinimpl.cpp pinmain.cpp -o $n.elf 2>$n.log && show $n || { echo "$n failed"; head -3 $n.log; }; }
+c clang-Os -Os; c clang-Os-public -Os -DPUB_AI; c clang-Os-both -Os -DPUB_AI -DVIRT_AI; c clang-O2-both -O2 -DPUB_AI -DVIRT_AI; c clang-O3-both -O3 -DPUB_AI -DVIRT_AI
+c clang-Os-both-strict-vtable -Os -DPUB_AI -DVIRT_AI -fstrict-vtable-pointers; c clang-Os-redeclare -Os -DREDECLARE; c clang-Os-deducing-this -Os -DDEDUCE
+g gcc-Os -Os; g gcc-Os-public -Os -DPUB_AI; g gcc-Os-both -Os -DPUB_AI -DVIRT_AI; g gcc-O2 -O2

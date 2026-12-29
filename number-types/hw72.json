@@ -1,0 +1,162 @@
+{
+ "power/i32_micro_wraps": {
+  "min": 782,
+  "max": 782
+ },
+ "power/i32_micro_widened": {
+  "min": 1228,
+  "max": 1228
+ },
+ "power/i32_milli": {
+  "min": 906,
+  "max": 906
+ },
+ "power/i64_micro": {
+  "min": 2065,
+  "max": 2065
+ },
+ "power/float": {
+  "min": 4244,
+  "max": 4244
+ },
+ "squares/i32_micro_widened": {
+  "min": 847,
+  "max": 847
+ },
+ "squares/i32_milli": {
+  "min": 654,
+  "max": 654
+ },
+ "squares/i64_micro": {
+  "min": 1429,
+  "max": 1429
+ },
+ "squares/float": {
+  "min": 7980,
+  "max": 7980
+ },
+ "sqrt/i64": {
+  "min": 917,
+  "max": 930
+ },
+ "sqrt/i32": {
+  "min": 261,
+  "max": 261
+ },
+ "sqrt/float": {
+  "min": 545,
+  "max": 559
+ },
+ "average/i32_micro": {
+  "min": 605,
+  "max": 605
+ },
+ "average/i32_micro_widened": {
+  "min": 926,
+  "max": 926
+ },
+ "average/i32_milli": {
+  "min": 603,
+  "max": 603
+ },
+ "average/i64_micro": {
+  "min": 1122,
+  "max": 1122
+ },
+ "average/float": {
+  "min": 4388,
+  "max": 4388
+ },
+ "average/shifted_total": {
+  "min": 1586,
+  "max": 1586
+ },
+ "integrate/i32_micro_widened": {
+  "min": 728,
+  "max": 728
+ },
+ "integrate/i32_milli": {
+  "min": 658,
+  "max": 658
+ },
+ "integrate/i64_micro": {
+  "min": 1504,
+  "max": 1504
+ },
+ "integrate/float": {
+  "min": 8652,
+  "max": 8652
+ },
+ "integrate/shifted_total": {
+  "min": 1444,
+  "max": 1444
+ },
+ "to_milli/i32": {
+  "min": 1550,
+  "max": 1550
+ },
+ "to_milli/i64": {
+  "min": 10207,
+  "max": 10207
+ },
+ "to_float/i32": {
+  "min": 5938,
+  "max": 5938
+ },
+ "to_float/i64": {
+  "min": 7718,
+  "max": 7718
+ },
+ "to_rpm/i32": {
+  "min": 1038,
+  "max": 1038
+ },
+ "to_rpm/i64": {
+  "min": 1548,
+  "max": 1548
+ },
+ "to_rpm/float": {
+  "min": 4245,
+  "max": 4245
+ },
+ "calibrate/i32_q16": {
+  "min": 1233,
+  "max": 1233
+ },
+ "calibrate/i32_ppm": {
+  "min": 53142,
+  "max": 53142
+ },
+ "calibrate/i64_q16": {
+  "min": 2011,
+  "max": 2011
+ },
+ "calibrate/float": {
+  "min": 8371,
+  "max": 8371
+ },
+ "divide/i32": {
+  "min": 1278,
+  "max": 1278
+ },
+ "divide/i64_small": {
+  "min": 9615,
+  "max": 9615
+ },
+ "divide/i64_large": {
+  "min": 67157,
+  "max": 67157
+ },
+ "divide/i64_large_by_large": {
+  "min": 44307,
+  "max": 44307
+ },
+ "divide/float": {
+  "min": 6167,
+  "max": 6167
+ },
+ "divide/float_by_inverse": {
+  "min": 4338,
+  "max": 4338
+ }
+}
