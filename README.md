@@ -24,6 +24,7 @@ repeat a measurement on their own board or chip.
 | [number-types](number-types/) | Cycles and size of sensor math with `i32`, `i64` and `float` | Yes |
 | [gpio-calls](gpio-calls/) | Cycles for GPIO by register, direct call and virtual call; bit-bang I2C timing | Yes |
 | [virtual-functions](virtual-functions/) | Size of a driver with virtual functions or templates, and when calls are devirtualized | Yes |
+| [waiter](waiter/) | Waiting with a time limit on a board, with and without FreeRTOS, and missed wake-ups on a computer | Yes |
 | [exception-cost](exception-cost/) | Cycles and instructions to throw and catch (newer versions are in libexcept's `benchmarks/`) | |
 | [can](can/) | STM32F1 CAN: loop back self-test, filters, and bit timing on a logic analyzer | |
 | [canopener](canopener/) | CanOpener firmware: boot time, start-up commands, and a bus with an unanswered frame | |
@@ -40,7 +41,6 @@ repeat a measurement on their own board or chip.
 | [stream-adc](stream-adc/) | STM32F1 `stream_adc16`: gaps, lost samples and CPU time per block | |
 | [uart](uart/) | Random bursts echoed through the UART receive interrupt | |
 | [usb-cdc](usb-cdc/) | USB serial port, including a computer that stops reading | |
-| [waiter](waiter/) | Notifications and waiting on a computer: missed wake-ups and mixed replies | |
 
 [tools](tools/) has the scripts that flash a board and read its console.
 
