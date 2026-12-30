@@ -8,7 +8,7 @@ set a deadline for a whole wait, so that notifications can't extend it.
 | `wfi_waiter.cpp` | Board test of libhal-arm-mcu's waiter. A demo application |
 | `now_cost.cpp` | What `now()` and the waits cost, part by part, and with two cheaper conversions. A demo application |
 | `conversions_qemu.cpp` | Counts the instructions of the old and new conversions in QEMU, with the harness in `../divide`. `fast.hpp` is a copy of `divide_by_u32()` from libhal-util |
-| `freertos_main.cpp` | libhal-freertos's `v2/hardware_test/stm32f103c8/main.cpp` with checks for `now()` and `block_until()` added |
+| `freertos_main.cpp` | libhal-freertos's `v2/hardware_test/stm32f103c8/main.cpp` with checks for `now()` and `wait_until()` added |
 | `wake.cpp` | Looks for missed wake-ups between two threads on a computer |
 | `race.cpp` | Looks for mixed replies in the RMD motor driver on a computer |
 
@@ -27,14 +27,14 @@ set a deadline for a whole wait, so that notifications can't extend it.
 | 2.5 s wait | 2.500020 s |
 | 20,000 deadlines of 100 µs, with a notification near the end | 0 ended early, 0 false notifications |
 | `now() + 10ms` | 122 cycles |
-| `block_until()` with a notification already waiting | 45 cycles |
+| `wait_until()` with a notification already waiting | 45 cycles |
 
 `freertos_main.cpp` at 8 MHz with FreeRTOS 11.3.3: every check passed, and
 `now() + 10ms` took 87 cycles.
 
 ### What the test caught
 
-`block_until()` spends several microseconds on converting times. An earlier
+`wait_until()` spends several microseconds on converting times. An earlier
 version also accepted a notification that arrived during that work, after the
 deadline. With one every 20 µs, the loop was still going after 106 ms. The
 waiter now only accepts one that was there when it was called.
@@ -65,9 +65,9 @@ left back to nanoseconds, and with candidates that only compare times:
 | After 1 day | Current | 32-bit divides | Multiplier |
 | --- | --- | --- | --- |
 | `now() + 10ms` | 1,639 | 452 | 203 |
-| `block_until()` with a deadline that has passed | 1,639 | 532 | 287 |
-| `block_for(1us)`, which includes the 72 cycles of the wait | 3,275 | 984 | 487 |
-| `block_for(100us)`, cycles past the 100 µs | 1,971 | 1,627 | 1,383 |
+| `wait_until()` with a deadline that has passed | 1,639 | 532 | 287 |
+| `wait_for(1us)`, which includes the 72 cycles of the wait | 3,275 | 984 | 487 |
+| `wait_for(100us)`, cycles past the 100 µs | 1,971 | 1,627 | 1,383 |
 
 - With the multiplier, 20,000 waits of up to 200 µs had none that ended early.
 - Starting the timer for 100 µs takes 865 cycles, 641 of them in
@@ -83,9 +83,9 @@ with TIM2 and the clock with an offset:
 | Call | Before | New waiter | New waiter and libhal-util |
 | --- | --- | --- | --- |
 | `now() + 10ms` | 1,639 | 161 | 161 |
-| `block_until()` with a deadline that has passed | 1,639 | 282 | 282 |
-| `block_for(1us)` | 3,275 | 440 | 440 |
-| `block_for(100us)`, cycles past the 100 µs | 1,971 | 1,359 | 878 |
+| `wait_until()` with a deadline that has passed | 1,639 | 282 | 282 |
+| `wait_for(1us)` | 3,275 | 440 | 440 |
+| `wait_for(100us)`, cycles past the 100 µs | 1,971 | 1,359 | 878 |
 | `hal::duration_from_cycles()` | 1,456 | 1,458 | 364 |
 | `hal::cycles_per()` | 1,434 | 1,430 | 195 |
 

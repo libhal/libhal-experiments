@@ -1,4 +1,4 @@
-// Measures what a waiter's now(), block_until() and block_for() cost, part by
+// Measures what a waiter's now(), wait_until() and wait_for() cost, part by
 // part, and what cheaper conversions from cycles to time would cost.
 module;
 #include <cinttypes>
@@ -174,7 +174,7 @@ struct by_multiplying
 /// wfi_waiter, but it compares times instead of converting them to cycles and
 /// back
 template<class Convert>
-struct candidate_waiter final : hal::blocking_waiter
+struct candidate_waiter final : hal::waiter
 {
   candidate_waiter(hal::timed_interrupt& p_timer, hal::steady_clock& p_clock)
     : m_timer(&p_timer)
@@ -202,7 +202,7 @@ struct candidate_waiter final : hal::blocking_waiter
   {
     m_notified = false;
   }
-  void driver_block() override
+  void driver_wait() override
   {
     sleep_until([this]() { return m_notified; });
     m_notified = false;
@@ -211,9 +211,9 @@ struct candidate_waiter final : hal::blocking_waiter
   {
     return time_point(hal::time_duration(m_convert(*m_clock)));
   }
-  bool driver_block_until(time_point p_deadline) override
+  bool driver_wait_until(time_point p_deadline) override
   {
-    if (not m_notified and not wait_until(p_deadline, true)) {
+    if (not m_notified and not sleep_until_deadline(p_deadline, true)) {
       return false;
     }
     m_notified = false;
@@ -222,10 +222,10 @@ struct candidate_waiter final : hal::blocking_waiter
   void driver_sleep_for(hal::time_duration p_duration) override
   {
     auto const start = driver_now();
-    std::ignore = wait_until(
+    std::ignore = sleep_until_deadline(
       start + std::min(p_duration, time_point::max() - start), false);
   }
-  bool wait_until(time_point p_deadline, bool p_notifiable)
+  bool sleep_until_deadline(time_point p_deadline, bool p_notifiable)
   {
     constexpr hal::time_duration longest_step = 1s;
     if (p_deadline <= time_point{}) {
@@ -325,23 +325,23 @@ struct row
   u32 now, latched, passed, one_us, over_100us;
 };
 
-[[gnu::noinline]] row measure(hal::blocking_waiter& w)
+[[gnu::noinline]] row measure(hal::waiter& w)
 {
   row r{};
-  static hal::blocking_waiter::time_point volatile* unused = nullptr;
+  static hal::waiter::time_point volatile* unused = nullptr;
   std::ignore = unused;
-  hal::blocking_waiter::time_point deadline;
+  hal::waiter::time_point deadline;
   r.now = cost([&]() { deadline = w.now() + 10ms; });
   sink = static_cast<u64>(deadline.time_since_epoch().count());
   r.latched = cost([&]() {
     w.notify();
-    std::ignore = w.block_until(deadline);
+    std::ignore = w.wait_until(deadline);
   });
   auto const old = w.now() - 1us;
   w.clear();
-  r.passed = cost([&]() { std::ignore = w.block_until(old); });
-  r.one_us = cost([&]() { std::ignore = w.block_for(1us); });
-  r.over_100us = cost([&]() { std::ignore = w.block_for(100us); }) - 7200U;
+  r.passed = cost([&]() { std::ignore = w.wait_until(old); });
+  r.one_us = cost([&]() { std::ignore = w.wait_for(1us); });
+  r.over_100us = cost([&]() { std::ignore = w.wait_for(100us); }) - 7200U;
   return r;
 }
 
@@ -464,7 +464,7 @@ void application()
       u32 const ns = 1 + ((i * 7'919U) % 200'000U);
       u32 const start = cycle_count();
       notified +=
-        w.block_until(w.now() + std::chrono::nanoseconds(ns)) ? 1U : 0U;
+        w.wait_until(w.now() + std::chrono::nanoseconds(ns)) ? 1U : 0U;
       u32 const took = cycle_count() - start;
       u32 const wanted = static_cast<u32>(((u64(ns) * 72U) + 999U) / 1'000U);
       early += took < wanted ? 1U : 0U;

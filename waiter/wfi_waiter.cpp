@@ -20,7 +20,7 @@ struct notify_each_time final : hal::timed_callback
     count = count + 1;
     waiter->notify();
   }
-  hal::blocking_waiter* waiter = nullptr;
+  hal::waiter* waiter = nullptr;
   u32 volatile count = 0;
 };
 
@@ -79,7 +79,7 @@ void application()
 
   waiter.clear();
   start = now();
-  bool notified = waiter.block_for(10ms);
+  bool notified = waiter.wait_for(10ms);
   us = microseconds(now() - start);
   check("plain timeout", not notified and us >= 10'000 and us < 10'100, us, 0);
 
@@ -89,7 +89,7 @@ void application()
   u32 accepted = 0;
   start = now();
   auto deadline = waiter.now() + 10ms;
-  while (waiter.block_until(deadline) and accepted < 100) {
+  while (waiter.wait_until(deadline) and accepted < 100) {
     accepted++;
   }
   us = microseconds(now() - start);
@@ -101,7 +101,7 @@ void application()
   accepted = 0;
   start = now();
   deadline = waiter.now() + 10ms;
-  while (waiter.block_until(deadline) and accepted < 5'000) {
+  while (waiter.wait_until(deadline) and accepted < 5'000) {
     accepted++;
   }
   us = microseconds(now() - start);
@@ -112,7 +112,7 @@ void application()
   start = now();
   deadline = waiter.now() + 10ms;
   hal::sleep_for(3ms);
-  notified = waiter.block_for(2ms) or waiter.block_until(deadline);
+  notified = waiter.wait_for(2ms) or waiter.wait_until(deadline);
   us = microseconds(now() - start);
   check("other waits count toward it", not notified and us >= 10'000 and us < 10'100, us, 0);
 
@@ -121,13 +121,13 @@ void application()
   while (microseconds(now() - start) < 2'000) {
   }
   waiter.notify();
-  bool const first = waiter.block_until(deadline);
-  bool const second = waiter.block_until(deadline);
+  bool const first = waiter.wait_until(deadline);
+  bool const second = waiter.wait_until(deadline);
   us = microseconds(now() - start);
   check("latched after the deadline", first and not second and us < 2'100, us, 1);
 
   start = now();
-  notified = waiter.block_for(2'500ms);
+  notified = waiter.wait_for(2'500ms);
   us = microseconds(now() - start);
   check("longer than one step", not notified and us >= 2'500'000 and us < 2'500'200, us, 0);
 
@@ -147,7 +147,7 @@ void application()
     auto const began = now();
     deadline = waiter.now() + std::chrono::microseconds(limit_us);
     timer->schedule(std::chrono::microseconds(notify_us), hal::timer_mode::one_shot);
-    bool const got = waiter.block_until(deadline);
+    bool const got = waiter.wait_until(deadline);
     u32 const took = static_cast<u32>(now() - began);
     timer->cancel();
     if (got) {
@@ -176,13 +176,13 @@ void application()
     read = std::min(read, static_cast<u32>(now() - t));
     waiter.notify();
     t = now();
-    std::ignore = waiter.block_until(deadline);
+    std::ignore = waiter.wait_until(deadline);
     latched = std::min(latched, static_cast<u32>(now() - t));
     t = now();
-    std::ignore = waiter.block_for(1us);
+    std::ignore = waiter.wait_for(1us);
     shortest = std::min(shortest, static_cast<u32>(now() - t));
   }
-  std::printf("cycles: now() + 10ms %" PRIu32 ", block_until() with a latched notification %" PRIu32 ", block_for(1us) %" PRIu32 "\n",
+  std::printf("cycles: now() + 10ms %" PRIu32 ", wait_until() with a latched notification %" PRIu32 ", wait_for(1us) %" PRIu32 "\n",
               read - empty, latched - empty, shortest - empty);
   std::printf("%" PRIu32 " failures\ndone\n", failures);
   while (true) {

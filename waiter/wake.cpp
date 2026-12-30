@@ -3,17 +3,17 @@
 import std;
 import hal;
 using namespace std::chrono_literals;
-struct host_waiter final : hal::blocking_waiter
+struct host_waiter final : hal::waiter
 {
   std::mutex m; std::condition_variable c; bool n = false;
   void driver_notify() noexcept override { { std::scoped_lock h(m); n = true; } c.notify_one(); }
-  void driver_block() override { std::unique_lock h(m); c.wait(h, [&] { return n; }); n = false; }
-  bool driver_block_for(hal::time_duration t) override { std::unique_lock h(m); bool r = c.wait_for(h, t, [&] { return n; }); n = false; return r; }
+  void driver_wait() override { std::unique_lock h(m); c.wait(h, [&] { return n; }); n = false; }
+  bool driver_wait_for(hal::time_duration t) override { std::unique_lock h(m); bool r = c.wait_for(h, t, [&] { return n; }); n = false; return r; }
   void driver_sleep_for(hal::time_duration t) override { std::this_thread::sleep_for(t); }
   void driver_clear() noexcept override { std::scoped_lock h(m); n = false; }
 };
 host_waiter w;
-hal::blocking_waiter& get() { return w; }
+hal::waiter& get() { return w; }
 hal::notifier notifier;
 alignas(128) hal::u32 volatile done = 0;
 alignas(128) std::atomic<hal::u32> go = 0;
@@ -40,7 +40,7 @@ int main()
     for (hal::u32 volatile k = 0; k < ((i / 64) % 64); k = k + 1) {}
     hal::notifier::scope operation(notifier, hal::notifier::no_disarm{});
     while (done != i) {
-      if (not operation.block_for(20ms)) { missed++; }
+      if (not operation.wait_for(20ms)) { missed++; }
     }
   }
   stop = true; completer.join();

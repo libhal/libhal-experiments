@@ -113,7 +113,7 @@ StaticTask_t task_controls[2];
 StackType_t child_stack[512];
 StaticTask_t child_control;
 TaskHandle_t worker_handle;
-hal::blocking_waiter* worker_waiter;
+hal::waiter* worker_waiter;
 hal::notifier completion;
 unsigned volatile checks = 0;
 unsigned volatile isr_count = 0;
@@ -322,13 +322,13 @@ void tester(void*)
     xTaskGetCurrentTaskHandle(), 2, 84, eSetValueWithOverwrite);
   waiter.notify();
   waiter.notify();
-  check(waiter.block_for(0ns));
-  check(not waiter.block_for(0ns));
+  check(waiter.wait_for(0ns));
+  check(not waiter.wait_for(0ns));
   check(ulTaskNotifyTakeIndexed(0, pdTRUE, 0) == 42);
   check(ulTaskNotifyTakeIndexed(2, pdTRUE, 0) == 84);
   waiter.notify();
   waiter.clear();
-  check(not waiter.block_for(0ns));
+  check(not waiter.wait_for(0ns));
   send("PASS notification latch/coalescing/clear and slot isolation\r\n");
 
   stage = 3;
@@ -336,7 +336,7 @@ void tester(void*)
        std::array<std::chrono::nanoseconds, 3>{ 1ns, 1500us, 2ms }) {
     auto const start = xTaskGetTickCount();
     auto const cycle_start = dwt->CYCCNT;
-    check(not waiter.block_for(duration));
+    check(not waiter.wait_for(duration));
     auto const cycles = dwt->CYCCNT - cycle_start;
     check((xTaskGetTickCount() - start) >= 2U);
     auto const minimum = static_cast<std::uint32_t>(
@@ -347,8 +347,8 @@ void tester(void*)
   auto const sleep_start = dwt->CYCCNT;
   hal::sleep_for(2ms);
   check((dwt->CYCCNT - sleep_start) >= 16000U);
-  check(waiter.block_for(0ns));
-  check(not waiter.block_for(0ns));
+  check(waiter.wait_for(0ns));
+  check(not waiter.wait_for(0ns));
   send("PASS finite timeouts and sleep preserving pending notifications\r\n");
 
   {
@@ -361,7 +361,7 @@ void tester(void*)
       command_worker(4);
       start = dwt->CYCCNT;
       auto const limit = operation.now() + 10ms;
-      while (operation.block_until(limit) and accepted < 50U) {
+      while (operation.wait_until(limit) and accepted < 50U) {
         accepted++;
       }
       cycles = dwt->CYCCNT - start;
@@ -375,7 +375,7 @@ void tester(void*)
     start = dwt->CYCCNT;
     auto deadline = waiter.now() + 10ms;
     hal::sleep_for(5ms);
-    check(not waiter.block_until(deadline));
+    check(not waiter.wait_until(deadline));
     cycles = dwt->CYCCNT - start;
     check(cycles >= 80'000U and cycles <= 100'000U);
 
@@ -383,8 +383,8 @@ void tester(void*)
     deadline = waiter.now() + 1ms;
     vTaskDelay(5);
     waiter.notify();
-    check(waiter.block_until(deadline));
-    check(not waiter.block_until(deadline));
+    check(waiter.wait_until(deadline));
+    check(not waiter.wait_until(deadline));
 
     start = dwt->CYCCNT;
     deadline = waiter.now() + 10ms;
@@ -393,7 +393,7 @@ void tester(void*)
     hex(cycles);
     send("\r\n");
   }
-  send("PASS now() and block_until()\r\n");
+  send("PASS now() and wait_until()\r\n");
 
   stage = 4;
   bool disarmed = false;
@@ -403,9 +403,9 @@ void tester(void*)
     completion.notify();
   }
   check(disarmed);
-  check(not waiter.block_for(0ns));
+  check(not waiter.wait_for(0ns));
   completion.notify();
-  check(not waiter.block_for(0ns));
+  check(not waiter.wait_for(0ns));
   send("PASS notifier scope disarm/detach and stale-latch cleanup\r\n");
 
   stage = 5;
@@ -415,7 +415,7 @@ void tester(void*)
   for (unsigned index = 0; index < 64; ++index) {
     hal::notifier::scope operation(completion, hal::notifier::no_disarm{});
     command_worker((index % 2U) + 1U);
-    auto const notified = operation.block_for(20ms);
+    auto const notified = operation.wait_for(20ms);
     // The task edge includes waiter return overhead, before result checks.
     gpioa->BSRR = task_marker;
     check(notified);
