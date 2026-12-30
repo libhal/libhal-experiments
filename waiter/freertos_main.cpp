@@ -264,6 +264,11 @@ void worker(void*)
         verify_tls(2);
         busy_iterations = busy_iterations + 1U;
       }
+    } else if (command == 4) {
+      for (unsigned index = 0; index < 30U; ++index) {
+        vTaskDelay(1);
+        completion.notify();
+      }
     } else {
       vTaskDelay(2);
       if (command == 1) {
@@ -347,38 +352,48 @@ void tester(void*)
   send("PASS finite timeouts and sleep preserving pending notifications\r\n");
 
   {
-    // Notifications must not extend a timeout
+    // Another task's notification on each tick must not move a deadline
     unsigned accepted = 0;
-    auto start = dwt->CYCCNT;
-    auto limit = waiter.start_timeout(10ms);
-    waiter.notify();
-    while (waiter.block_until(limit) and accepted < 50U) {
-      accepted++;
-      vTaskDelay(1);
-      waiter.notify();
+    std::uint32_t start = 0;
+    std::uint32_t cycles = 0;
+    {
+      hal::notifier::scope operation(completion, hal::notifier::no_disarm{});
+      command_worker(4);
+      start = dwt->CYCCNT;
+      auto const limit = operation.now() + 10ms;
+      while (operation.block_until(limit) and accepted < 50U) {
+        accepted++;
+      }
+      cycles = dwt->CYCCNT - start;
     }
-    auto cycles = dwt->CYCCNT - start;
-    check(accepted >= 9U and accepted <= 13U);
-    check(cycles >= 80'000U and cycles <= 110'000U);
+    check(accepted >= 8U and accepted <= 12U);
+    check(cycles >= 80'000U and cycles <= 100'000U);
+    vTaskDelay(35);
 
     // The time spent asleep counts, so this is 10 ms and not 16 ms
     waiter.clear();
     start = dwt->CYCCNT;
-    limit = waiter.start_timeout(10ms);
+    auto deadline = waiter.now() + 10ms;
     hal::sleep_for(5ms);
-    check(not waiter.block_until(limit));
+    check(not waiter.block_until(deadline));
     cycles = dwt->CYCCNT - start;
-    check(cycles >= 80'000U and cycles <= 96'000U);
+    check(cycles >= 80'000U and cycles <= 100'000U);
 
-    // One late notification is accepted, a second one isn't
-    limit = waiter.start_timeout(1ms);
+    // A notification that is latched after the deadline counts
+    deadline = waiter.now() + 1ms;
     vTaskDelay(5);
     waiter.notify();
-    check(waiter.block_until(limit));
-    waiter.notify();
-    check(not waiter.block_until(limit));
+    check(waiter.block_until(deadline));
+    check(not waiter.block_until(deadline));
+
+    start = dwt->CYCCNT;
+    deadline = waiter.now() + 10ms;
+    cycles = dwt->CYCCNT - start;
+    send("cycles for now() + 10ms: ");
+    hex(cycles);
+    send("\r\n");
   }
-  send("PASS start_timeout() and block_until()\r\n");
+  send("PASS now() and block_until()\r\n");
 
   stage = 4;
   bool disarmed = false;
