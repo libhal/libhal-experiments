@@ -55,6 +55,29 @@ int main(int p_count, char const** p_arguments)
     expect(a == std::array<hal::byte, 2>{ 0xDE, 0xAD });
     expect(b == std::array<hal::byte, 3>{ 0x01, 0xBE, 0xEF });
   };
+  "sending more than is received shares the buffer"_test = []() {
+    hal::gnu_linux::i2c bus(path, { .slack = 2s });
+    std::array<hal::byte, 4> const out{ 0x10, 0xDE, 0xAD, 0x01 };
+    std::array<hal::byte, 2> in{};
+    // The emulated EEPROM carries on after the last byte written
+    bus.transaction(0x50, { out }, { in });
+    std::println("{::x}", in);
+    expect(in == std::array<hal::byte, 2>{ 0xBE, 0xEF });
+  };
+  "the longest read"_test = []() {
+    hal::gnu_linux::i2c bus(path, { .slack = 2s });
+    std::array<hal::byte, 1> const start{ 0x10 };
+    std::vector<hal::byte> in(8'192);
+    bus.transaction(0x50, { start }, { in });
+    // The EEPROM has 256 bytes, and starts over after the last
+    std::array<hal::byte, 5> const expected{ 0xDE, 0xAD, 0x01, 0xBE, 0xEF };
+    bool same = true;
+    for (std::size_t i = 0; i < in.size(); i += 256) {
+      same = same and std::ranges::equal(std::span(in).subspan(i, 5), expected);
+    }
+    expect(same);
+    std::println("longest read {}", same);
+  };
   "nothing to do"_test = []() {
     hal::gnu_linux::i2c bus(path);
     expect(nothrow([&]() { bus.transaction(0x20, {}, {}); }));
