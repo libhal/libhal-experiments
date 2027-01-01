@@ -30,6 +30,7 @@ repeat a measurement on their own board or chip.
 | [canopener](canopener/) | CanOpener firmware: boot time, start-up commands, and a bus with an unanswered frame | |
 | [cycle-counter](cycle-counter/) | Whether the Cortex-M cycle counter keeps running after flashing and while sleeping | |
 | [led-strips](led-strips/) | WS2812B and APA102 signals, decoded from logic analyzer captures | |
+| [linux-drivers](linux-drivers/) | libhal-linux's pins, serial port and I2C bus on simulated hardware | |
 | [mac-serial](mac-serial/) | macOS serial ports: write limits, latency, parity and control signals | |
 | [micromod](micromod/) | Self-test of the MicroMod board drivers | |
 | [output-pin](output-pin/) | STM32F1 output pin level while its settings change | |
