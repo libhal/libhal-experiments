@@ -9,7 +9,7 @@ Results from 2026-12-31, LLVM 23, QEMU 10.0.2, Ubuntu 24.04 ARM64:
 
 | Check | Hardware | Result |
 | --- | --- | --- |
-| `pin.cpp` | `gpio-sim`, kernel 6.8.0-155-generic | all 28 checks pass |
+| `pin.cpp` | `gpio-sim`, kernel 6.8.0-155-generic | all 33 checks pass |
 | `serial.cpp` | FTDI adapter (QEMU's `usb-serial`) | passes, see below |
 | `i2c.cpp` | Raspberry Pi 3 (QEMU's `raspi3b`), kernel 6.8.0-1068-raspi | 1 check fails, see below |
 

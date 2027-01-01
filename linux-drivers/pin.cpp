@@ -52,6 +52,21 @@ int main(int p_count, char const** p_arguments)
       expect(that % int{ level } == value(2));
     }
   };
+  "open drain reads another device holding the pin low"_test = []() {
+    output_pin pin(chip, 5);
+    pin.configure({ .open_drain = true });
+    pin.level(true);
+    // The pull stands for the bus's resistor, and then for another device
+    pull(5, "pull-up");
+    expect(pin.level());
+    pull(5, "pull-down");
+    expect(not pin.level());
+    pull(5, "pull-up");
+    expect(pin.level());
+    pin.level(false);
+    expect(not pin.level());
+    expect(that % 0 == value(5));
+  };
   "input reads the pin and its resistor"_test = []() {
     input_pin pin(chip, 3);
     expect(pin.level());
