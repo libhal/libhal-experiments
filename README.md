@@ -20,6 +20,7 @@ repeat a measurement on their own board or chip.
 | --- | --- | --- |
 | [rtc](rtc/) | STM32F1 real-time clock: clock sources, registers, and that time never goes backward | Yes |
 | [spi](spi/) | `dma_spi` and `polled_spi`: correct bytes, speed, and what happens when DMA channels are taken | Yes |
+| [serial-range](serial-range/) | `hal::serial_range` on a real UART: messages in pieces, time limits and lost bytes | Yes |
 | [divide](divide/) | Cycles for 64-bit division by a constant, `hal::divide` against `/` | Yes |
 | [number-types](number-types/) | Cycles and size of sensor math with `i32`, `i64` and `float` | Yes |
 | [gpio-calls](gpio-calls/) | Cycles for GPIO by register, direct call and virtual call; bit-bang I2C timing | Yes |
